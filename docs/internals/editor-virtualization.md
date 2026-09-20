@@ -61,6 +61,19 @@ flowchart TD
 - `#caret`:
   - Independent overlay cursor element positioned directly under `#sizer`.
 
+## Pull-request Review Surface
+
+PR mode deliberately sits beside, rather than inside, the virtualized editor.
+It mounts only the selected pull-request file's unified diff and fetches that
+diff lazily from `/api/pr/diff`. The initial request uses three context lines;
+the reviewer can expand to 80 or a bounded all-context request when additions
+are separated by important unchanged code. The server caps each response at
+4 MiB, and a request identity guard prevents a slow response for a previous
+file or context setting from replacing the current diff. Each visible row
+retains old/new line numbers and a `LEFT`/`RIGHT` anchor so comments and the
+review assistant can share the same location model without mounting the whole
+repository in the DOM.
+
 ## 3. Virtualization & Recycling Pipeline (`paint()`)
 
 The browser DOM never holds elements for lines outside the immediate view. Only the current viewport plus overscan buffers are instantiated:

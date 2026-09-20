@@ -23,6 +23,7 @@ import { initSettings } from './settings.js';
 import { initVim } from './vim.js';
 import { initImageViewer } from './imageview.js';
 import { initGitStream } from './gitstream.js';
+import { initPR, bootPR } from './pr.js';
 
 // Initialize all subsystems
 initRenderer();
@@ -47,6 +48,7 @@ initStatusFit();
 initSettings();
 initVim();
 initImageViewer();
+initPR();
 
 // Bootstrap application lifecycle
 (async function boot() {
@@ -82,6 +84,14 @@ initImageViewer();
   if (S.meta.version) {
     const emptyVerEl = $('#empty-ver');
     if (emptyVerEl) emptyVerEl.textContent = 'v' + S.meta.version;
+  }
+
+  if (await bootPR()) {
+    updateStatus();
+    // PR mode is a read/review surface. There is no ordinary workspace tree
+    // or agent composer to restore, so finish the normal boot after the
+    // dedicated review UI is mounted.
+    return;
   }
   try {
     const savedDirs = JSON.parse(sessionStorage.getItem('px0.openDirs') || '[]');

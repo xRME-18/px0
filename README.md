@@ -11,6 +11,7 @@ Because speed of access is everything when inspecting code, **px0 is obsessively
 ### Where px0 fits in best:
 
 - **Verifying AI Agent Output**: Trace symbol references, inspect live git diffs against `HEAD`, review generated code, send a fix back to the agent from the diff, and close the tab without leaving your terminal flow.
+- **Reviewing GitHub Pull Requests**: Open an immutable PR checkout in the browser, walk changed files, add local inline draft comments, ask a read-only review assistant about the patch, and submit one guarded review back to GitHub.
 - **Remote & Cloud Server Inspection**: Spin up on any remote server, VM, or CI runner and browse the codebase instantly from your local browser—no SSH keys, no port forwarding hassle, and no heavy remote desktop/daemons.
 - **Auditing Large Repositories**: Read through massive, 50,000+ file codebases on a laptop without background indexers hogging RAM or spinning up fans.
 - **Sidecar to Terminal Editors**: Keep lightweight editors (like Vim, Neovim, or Helix) in the terminal for typing, while using px0 as a high-density, rich graphical inspection and diff console.
@@ -221,6 +222,34 @@ px0 web/src/main.js     # view a file in its project workspace
 px0 main.go:42          # open directly to a line number
 ```
 
+### Pull-request review
+
+PR mode is a focused, read-only review surface. It resolves the pull request
+through the GitHub CLI, checks out the exact head commit in a temporary
+detached worktree, compares it with the merge base, and keeps draft comments
+in the browser until you explicitly submit them.
+
+```bash
+gh auth login                         # once per machine
+px0 -pr https://github.com/org/repo/pull/123
+px0 org/repo#123                      # positional shortcut
+px0 -no-open -port 8080 -pr org/repo#123
+```
+
+The browser shows the PR identity and head SHA, a changed-file navigator with
+viewed progress, a unified diff with old/new line numbers, existing GitHub
+inline comments, and a draft composer on every diff row. The context control
+cycles through 3 lines, 80 lines, and an all-context view so you can read the
+unchanged code between additions.
+`Ask agent` opens a read-only assistant that receives the active diff, existing
+GitHub comments, and your local draft comments. `Submit review` re-checks the
+current GitHub head immediately before publishing. If the PR changed while it
+was open, px0 rejects the request instead of attaching a comment to the wrong
+revision; restart px0 to load the new checkout. PR mode does not expose coding-
+agent edits in the detached checkout. The assistant runs in a disposable
+no-local clone, which isolates repository writes but is not a kernel sandbox;
+use a trusted local harness for untrusted PR content.
+
 ### Remote & Cloud Workspaces
 
 Spin up on any remote server, VM, or container and view code directly in your local browser without SSH shell management, X11 forwarding, or remote extension daemons:
@@ -257,6 +286,7 @@ px0 --update
 | `-no-open`   | `false`     | Do not launch the web browser automatically                     |
 | `-no-lsp`    | `false`     | Disable language server discovery and use regex-based outline   |
 | `-no-git`    | `false`     | Disable git awareness (tree status badges and the diff view)    |
+| `-pr REF`    | none        | Review a GitHub pull request (`https://github.com/ORG/REPO/pull/N`, `ORG/REPO#N`, or `ORG/REPO/pull/N`) |
 | `-agent H`   | none        | Pin the coding harness for edits: `claude`, `gemini`, `cursor-agent`, `agy`, `opencode`, `codex`, `aider`, `goose`, or a command template containing `{prompt}` |
 | `-no-agent`  | `false`     | Do not offer editing through a coding harness                   |
 | `-no-telemetry` | `false`  | Disable anonymous usage telemetry                               |

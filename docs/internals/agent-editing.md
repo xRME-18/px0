@@ -132,6 +132,22 @@ The template is split on whitespace, and `{prompt}` is substituted inside each t
 
 The binary is resolved before a harness can be selected, so a typo or an uninstalled tool fails at the point of choosing rather than on first use.
 
+## 4a. Pull-request Review Assistant
+
+PR mode uses a separate `review_agent.go` manager and never exposes the normal
+editing endpoints. Each question is anchored to the active diff file/line and
+is sent with the current base/head SHA pair, existing inline GitHub comments,
+local draft comments, and a bounded prior transcript. The assistant runs in a
+fresh no-local clone with no configured remote; that clone is deleted after the
+answer. This prevents repository writes from reaching the review checkout, but
+it is process/workspace isolation rather than a kernel sandbox: a selected
+harness may still make network calls or alter user-level configuration.
+
+The browser keeps the transcript and drafts locally under a key containing the
+PR head SHA. Before and after an answer, the server re-fetches GitHub metadata
+and rejects a changed base/head pair with HTTP 409. The review assistant is
+therefore an explanation and context tool, not an autonomous publisher.
+
 ### Stdin Stays Empty
 
 `cmd.Stdin` is never set. A harness that still decides to ask something reads EOF and exits, which surfaces as an error in the job. This mirrors the same decision in the language-server installer ([`lspsetup.go`](../../lspsetup.go)) and is the difference between a failed run and a hung one.

@@ -41,6 +41,7 @@ func main() {
 		noTelemetry  = flag.Bool("no-telemetry", false, "disable anonymous usage telemetry")
 		agentCmd     = flag.String("agent", "", "pin the coding harness used for edits (claude, gemini, cursor-agent, agy, opencode, codex, aider, goose, or a command template containing {prompt}); detected and chosen in the UI when omitted")
 		noAgent      = flag.Bool("no-agent", false, "do not offer editing through a coding harness")
+		prRef        = flag.String("pr", "", "open a GitHub pull request for review (URL or owner/repo#number)")
 	)
 	flag.Usage = func() {
 		fmt.Fprintf(os.Stderr, "px0 %s - a code navigator\n\nusage: px0 [flags] [file or directory]\n\nflags:\n", version)
@@ -84,13 +85,47 @@ func main() {
 	if flag.NArg() > 0 {
 		target = flag.Arg(0)
 	}
+	// A GitHub pull-request URL is a useful positional shortcut as well as the
+	// explicit -pr flag.  Try the PR grammar first, then leave ordinary paths
+	// untouched so existing `px0 path` invocations keep their behavior.
+	if *prRef == "" && flag.NArg() == 1 {
+		if _, parseErr := ParsePRSpec(target); parseErr == nil {
+			*prRef = target
+			target = "."
+		}
+	}
 	root, initialFile, initialLine, err := resolveTarget(target)
 	if err != nil {
 		fatal(err)
 	}
 
+	var prSession *PRSession
+	var prWorkspace PRWorkspace
+	if *prRef != "" {
+		spec, err := ParsePRSpec(*prRef)
+		if err != nil {
+			fatal(err)
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
+		prSession, err = LoadPRSession(ctx, spec)
+		cancel()
+		if err != nil {
+			fatal(fmt.Errorf("load pull request: %w (is gh installed and authenticated?)", err))
+		}
+		ctx, cancel = context.WithTimeout(context.Background(), 2*time.Minute)
+		prWorkspace, err = preparePRWorkspace(ctx, root, prSession)
+		cancel()
+		if err != nil {
+			fatal(err)
+		}
+		root = prWorkspace.Root
+		initialFile, initialLine = "", 0
+		defer prWorkspace.Close()
+	}
+
 	ln, addr, err := listen(*host, *port)
 	if err != nil {
+		prWorkspace.Close()
 		fatal(err)
 	}
 
@@ -100,8 +135,24 @@ func main() {
 	defer tel.Close("normal")
 
 	pxSrv := NewServer(ix, lsp)
+	if prSession != nil {
+		pxSrv.SetPR(prSession)
+	}
 	var agent *agentManager
-	if !*noAgent {
+	var reviewAgent *agentManager
+	if prSession != nil && !*noAgent {
+		// PR mode gets a separate assistant manager. Its requests run in a
+		// disposable worktree and never expose the ordinary edit endpoints.
+		reviewAgent, err = newAgentManager(root, *agentCmd, lsp)
+		if err != nil {
+			prWorkspace.Close()
+			fatal(fmt.Errorf("review assistant: %w", err))
+		}
+		pxSrv.SetReviewAgent(reviewAgent)
+	}
+	// PR mode opens a detached review checkout. Keep ordinary coding-agent edit
+	// endpoints disabled; the separate review assistant is isolated per request.
+	if !*noAgent && prSession == nil {
 		agent, err = newAgentManager(root, *agentCmd, lsp)
 		if err != nil {
 			fatal(fmt.Errorf("-agent: %w", err))
@@ -112,7 +163,11 @@ func main() {
 	srv := &http.Server{Handler: pxSrv}
 
 	url := viewerURL(addr, initialFile, initialLine)
-	uiHeading("px0 "+version, nil, os.Stdout)
+	heading := "px0 " + version
+	if prSession != nil {
+		heading += " · PR review"
+	}
+	uiHeading(heading, nil, os.Stdout)
 	uiKV("workspace", root, 11, os.Stdout)
 	uiKV("url", uiAccent(url, os.Stdout), 11, os.Stdout)
 	uiHint("ctrl-c to stop", os.Stdout)
@@ -179,6 +234,7 @@ func main() {
 	err = srv.Serve(ln)
 	lsp.Close()
 	agent.Close()
+	reviewAgent.Close()
 
 	if interrupted {
 		tel.Close("interrupted")

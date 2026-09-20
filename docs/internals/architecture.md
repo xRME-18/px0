@@ -48,6 +48,19 @@ sequenceDiagram
 1. Concurrent Tree Walk & Git Status: Indexing runs inside a background goroutine. A dedicated goroutine runs `gitStatus(ix.root)` in parallel with the file walk so that subprocess overhead overlaps the walk rather than adding to it.
 1. Background Language Server Discovery: `lsp.Available()` checks `$PATH` using `exec.LookPath` across standard binary locations asynchronously.
 
+### Pull-request Review Lifecycle
+
+`px0 -pr REF` keeps the fast startup path but changes the source of truth from
+the working tree to an immutable GitHub revision:
+
+1. `ParsePRSpec` accepts a GitHub URL, `ORG/REPO#N`, or `ORG/REPO/pull/N` and rejects non-GitHub hosts.
+2. `GitHubClient` loads the PR metadata, changed files, and existing inline comments through the authenticated `gh` CLI.
+3. `preparePRWorkspace` creates a temporary filtered clone even when the caller is already in the same repository, fetches `refs/pull/N/head`, and creates a detached worktree. It records the merge base on the session and removes temporary clone/worktree state on every success or failure path without mutating the caller's refs.
+4. `/api/pr/diff` shells out to `git diff base...head` with a bounded `-U<context>` value. The browser starts at three context lines and can expand to 80 or the bounded all-context view to expose unchanged code between additions.
+5. Draft comments and assistant conversation state remain in browser `localStorage`, keyed by repository, PR number, and head SHA.
+6. The read-only review assistant receives the active diff and both existing and local draft comments. Each request gets a second disposable Git worktree, so a harness cannot mutate the revision being reviewed.
+7. `/api/pr/review` re-fetches the GitHub base/head pair immediately before publishing and rejects any mismatch with HTTP 409. This is the boundary that prevents a stale draft from landing on a newer revision.
+
 ## 3. HTTP Server & API Catalog
 
 The server is implemented in [`server.go`](../../server.go) using Go's standard `http.ServeMux`. Every request passes through a centralized `ServeHTTP` wrapper that records activity timestamps, tracks status codes and durations, applies pooled Gzip compression when accepted by the client (excluding SSE streams), and logs every HTTP request to the terminal when the `-verbose` flag is active.
@@ -70,6 +83,13 @@ The server is implemented in [`server.go`](../../server.go) using Go's standard 
 | `/api/outline`        | `GET`  | Regex-extracted symbol outline for a given file (`?path=...`)          | JSON array of symbol declarations          |
 | `/api/def`            | `GET`  | Quick definition lookup fallback                                        | JSON array of matching definition locations|
 | `/api/diff`           | `GET`  | Unified diff of working tree vs. `HEAD` (`?path=...`)                   | JSON (`{path, diff, available}`)           |
+| `/api/pr`             | `GET`  | PR context, changed-file list, and existing inline comments (PR mode)   | JSON (`{context, files, comments}`)        |
+| `/api/pr/diff`        | `GET`  | Merge-base-to-head diff for one changed PR file (`?path=...`)           | JSON (`{path, diff, headSha, ...}`)        |
+| `/api/pr/refresh`     | `POST` | Re-fetch the GitHub base/head pair and, when unchanged, current files/comments | JSON (`{stale, loaded, current, files, comments}`) |
+| `/api/pr/review`      | `POST` | Validate and publish one stale-head-guarded GitHub review                | JSON (`{ok, headSha, review, comments}`)   |
+| `/api/pr/agent/harnesses` | `GET` | List local read-only review assistant harnesses (PR mode)             | JSON (`{harnesses, selected, model}`)      |
+| `/api/pr/agent/select` | `POST` | Choose the local review assistant harness                                 | JSON (`{harnesses, selected, model}`)      |
+| `/api/pr/agent/ask`  | `POST` | Answer a question from a disposable review worktree                        | JSON (`{answer, headSha, harness, model}`) |
 | `/api/gutter`         | `GET`  | Per-line change markers for code view gutter                            | JSON (`{added, modified, deleted}`)        |
 | `/api/stream`         | `GET`  | Unified SSE stream for real-time `git-status` and `metrics` events (aliased by `/api/git/stream`) | `text/event-stream`   |
 | `/api/git/refresh`    | `POST` | Triggers immediate git status check and returns status payload          | JSON (`{git, gitChanges, gitFiles, ...}`)  |

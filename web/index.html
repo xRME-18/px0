@@ -122,6 +122,31 @@
           <span id="iv-meta" class="iv-meta"></span>
         </div>
       </div>
+      <!-- Pull-request review surface. It replaces the ordinary editor only
+           when the server was started with -pr. -->
+      <section id="pr-review" hidden aria-label="Pull request review">
+          <header id="pr-header"></header>
+        <div id="pr-alerts" aria-live="polite"></div>
+        <div id="pr-body">
+          <aside id="pr-files" aria-label="Changed files"></aside>
+          <section id="pr-diff" aria-label="Pull request diff">
+            <div id="pr-diff-head"></div>
+            <div id="pr-diff-content"></div>
+          </section>
+          <aside id="pr-agent" hidden aria-label="Review assistant">
+            <div class="pr-agent-head"><strong>Review assistant</strong><button id="pr-agent-close" class="pr-btn" title="Close review assistant">Close</button></div>
+            <div class="pr-agent-meta">
+              <select id="pr-agent-harness" class="pr-agent-select" aria-label="Review assistant harness"></select>
+              <select id="pr-agent-model" class="pr-agent-select" aria-label="Review assistant model"></select>
+            </div>
+            <div id="pr-agent-messages" class="pr-agent-messages" role="log" aria-live="polite"></div>
+            <div class="pr-agent-compose">
+              <textarea id="pr-agent-input" rows="4" placeholder="Ask about this change… The assistant sees the active diff, existing GitHub comments, and your local drafts."></textarea>
+              <div class="pr-agent-actions"><span id="pr-agent-hint">Read-only · current diff + comments</span><button id="pr-agent-ask" class="pr-btn primary">Ask</button></div>
+            </div>
+          </aside>
+        </div>
+      </section>
       <div id="minimap-hits"></div>
 
       <!-- Welcome / Empty State Screen -->

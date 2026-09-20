@@ -84,3 +84,19 @@ For automated machine setup, dotfile repositories, or scripting, you can directl
 The file is stored at:
 - `~/.px0/settings.json`
 - Or `$XDG_CONFIG_HOME/px0/settings.json` (if `XDG_CONFIG_HOME` is set).
+
+## Pull-request review mode
+
+Pull-request review is selected at launch rather than stored as a workspace
+setting. Use `-pr` with a GitHub URL or `ORG/REPO#NUMBER` shorthand (the same
+value may be passed as the sole positional argument):
+
+```bash
+px0 -pr https://github.com/ORG/REPO/pull/123
+px0 ORG/REPO#123
+```
+
+`-no-agent` disables both ordinary coding-agent editing and the separate PR
+review assistant for that run. The assistant's harness/model selection uses
+the same local settings mechanism as ordinary agent editing, while drafts and
+conversation history stay in the browser and are keyed to the PR head SHA.
