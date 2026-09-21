@@ -114,11 +114,18 @@ var agentPresets = []agentPreset{
 		},
 	},
 	{
-		Name:         "codex",
-		Args:         []string{"codex", "exec", "--ask-for-approval", "never", "{prompt}"},
+		Name: "codex",
+		// Current Codex CLI uses sandbox/approval policies instead of the
+		// removed --ask-for-approval flag. Ordinary editing stays inside the
+		// workspace; PR review tightens this to read-only in askReadOnly.
+		Args:         []string{"codex", "exec", "--sandbox", "workspace-write", "--approve-for-me", "{prompt}"},
 		ModelFlag:    "-m",
-		DefaultModel: "gpt-5-codex",
+		DefaultModel: "gpt-5.6-sol",
 		Models: []string{
+			"gpt-5.6-sol",
+			"gpt-5.6-terra",
+			"gpt-5.6-luna",
+			"gpt-5.5",
 			"gpt-5-codex",
 			"gpt-5-mini",
 			"gpt-5.1-codex",
