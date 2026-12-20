@@ -2,6 +2,16 @@
 
 px0 is a fast, ultra-light, remote-first IDE designed for instant code navigation and review in your browser. Booting in under 1 ms and using ~20 MB of RAM, it turns your browser into a zero-latency inspection console with symbol-level navigation, deep search, and syntax highlighting across massive codebases.
 
+## What I built in this fork
+
+I extended [upstream px0](https://github.com/px0-ai/px0) with a GitHub pull-request review mode for reviewing changes made by coding agents or teammates.
+
+- Inspect the exact PR revision in a temporary checkout, with changed-file navigation and inline draft comments.
+- Ask a review assistant about the diff using an isolated, disposable checkout.
+- Submit a single review guarded by the currently loaded base and head commit SHAs.
+
+See the [review-mode guide](docs/features/pull-request-review.md), [implementation](https://github.com/xRME-18/px0/commit/9b42bf508399bb703d5d784b80b2f02cd2dd9019) and [follow-up](https://github.com/xRME-18/px0/commit/e988fe64b3d79537918205b4d64829e0fc0007dd). To try this extension, build this fork from source using `git clone https://github.com/xRME-18/px0.git`. The upstream quick installer below installs the original project.
+
 ## Optimized for Reads
 
 More and more code generation happens directly in the terminal—driven by coding agents, CLI tools, and background orchestrators. Developers spend significantly less time typing boilerplate and more time reviewing, auditing, and navigating.
